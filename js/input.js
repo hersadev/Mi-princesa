@@ -26,41 +26,35 @@ const Input = {
 
 // ===== Pantalla táctil =====
 // Mitad izquierda de la pantalla: saltar (mantén el dedo para saltar más alto).
-// Mitad derecha: avanzar. Si deslizas ese dedo hacia la izquierda, retrocedes.
+// Mitad derecha: avanzar, salvo sobre el botón de ir hacia atrás (abajo, a la izquierda del de
+// avanzar). El dedo derecho puede pasar de uno a otro sin levantarse.
 const Touch = {
   used: (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })(),
-  ptrs: new Map(),   // id → { zone: 'run' | 'jump', x0, x }
+  ptrs: new Map(),   // id → { zone: 'run' | 'back' | 'jump' }
   tap: false,        // toque nuevo en este frame (sirve de "confirmar" en los menús)
   jumped: false,     // dedo nuevo en la mitad de saltar en este frame
-  BACK: 28,          // px de pantalla que hay que deslizar a la izquierda para retroceder
+  inBack: () => false, // lo define game.js: ¿este punto de la pantalla cae en el botón de atrás?
 
   start(e) {
-    const zone = e.clientX < innerWidth / 2 ? 'jump' : 'run';
-    this.ptrs.set(e.pointerId, { zone, x0: e.clientX, x: e.clientX });
+    const zone = e.clientX < innerWidth / 2 ? 'jump' : this.runZone(e);
+    this.ptrs.set(e.pointerId, { zone });
     if (zone === 'jump') this.jumped = true;
     this.tap = true;
   },
 
+  runZone(e) { return this.inBack(e.clientX, e.clientY) ? 'back' : 'run'; },
+
   move(e) {
     const p = this.ptrs.get(e.pointerId);
-    if (!p) return;
-    p.x = e.clientX;
-    // el punto de partida sigue al dedo hacia la derecha: así volver a avanzar es inmediato
-    if (p.zone === 'run' && p.x > p.x0) p.x0 = p.x;
+    if (p && p.zone !== 'jump') p.zone = this.runZone(e);
   },
 
   end(e) { this.ptrs.delete(e.pointerId); },
   clear() { this.ptrs.clear(); },
 
   holds(code) {
-    for (const p of this.ptrs.values()) {
-      if (code === 'Space' && p.zone === 'jump') return true;
-      if (p.zone !== 'run') continue;
-      const back = p.x0 - p.x > this.BACK;
-      if (code === 'ArrowRight' && !back) return true;
-      if (code === 'ArrowLeft' && back) return true;
-    }
-    return false;
+    const zone = { Space: 'jump', ArrowRight: 'run', ArrowLeft: 'back' }[code];
+    return !!zone && this.active(zone);
   },
 
   // para dibujar los indicadores: qué dedo está apretado

@@ -12,7 +12,7 @@ Un plataformas de monigotes lleno de trampas. Eres un malvado que quiere secuest
 
 En el móvil (en horizontal):
 
-- **Dedo derecho** (mitad derecha de la pantalla): avanzar. Deslízalo hacia la izquierda para retroceder.
+- **Dedo derecho** (mitad derecha de la pantalla): avanzar. Para ir hacia atrás, el botón **◄** que hay a la izquierda del de avanzar.
 - **Dedo izquierdo** (mitad izquierda): saltar. Mantenlo para saltar más alto.
 - Botón **II** arriba: pausa, reiniciar, sonido y volver al título.
 

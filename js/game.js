@@ -1036,6 +1036,15 @@ function drawPauseButton() {
   BUTTONS.push({ x: b.x, y: b.y, w: b.w, h: b.h, action: () => { G.paused = !G.paused; Touch.clear(); } });
 }
 
+// Botón de ir hacia atrás: a la izquierda del de avanzar. La zona que responde llega hasta
+// la mitad del hueco entre los dos y hasta abajo del todo, para acertar sin mirar.
+const BACK_PAD = { x: VW - 180, zone: { x: VW - 262, y: VH - 150, w: 141, h: 150 } };
+Touch.inBack = (cx, cy) => {
+  const r = canvas.getBoundingClientRect();
+  const x = ((cx - r.left) / r.width) * VW, y = ((cy - r.top) / r.height) * VH;
+  return G.state === 'play' && inBtn(BACK_PAD.zone, { x, y });
+};
+
 // Indicadores de los dedos abajo en las esquinas (solo en el móvil)
 function drawTouchHints() {
   const r = 38, y = VH - 58;
@@ -1059,6 +1068,7 @@ function drawTouchHints() {
     ctx.restore();
   };
   pad(62, 'jump', 'saltar', (x, y) => { ctx.moveTo(x, y - 17); ctx.lineTo(x + 15, y + 9); ctx.lineTo(x - 15, y + 9); });
+  pad(BACK_PAD.x, 'back', 'atrás', (x, y) => { ctx.moveTo(x - 17, y); ctx.lineTo(x + 9, y - 15); ctx.lineTo(x + 9, y + 15); });
   pad(VW - 62, 'run', 'avanzar', (x, y) => { ctx.moveTo(x + 17, y); ctx.lineTo(x - 9, y - 15); ctx.lineTo(x - 9, y + 15); });
 }
 
@@ -1191,7 +1201,7 @@ function drawTouchPause() {
   drawButton(x, 301, w, h, Sfx.muted ? 'Sonido: no' : 'Sonido: sí', () => { Sfx.toggle(); Sfx.blip(); }, 22, '#6b5f55');
   drawButton(x, 369, w, h, 'Volver al título', () => { resume(); setState('title'); }, 22, '#6b5f55');
   Draw.text(ctx, 'Arriba: ayuda (sudas cerca de donde ya moriste) y temblor', VW / 2, 470, 19, '#6b5f55');
-  Draw.text(ctx, 'Dedo derecho: avanzar (deslízalo a la izquierda para retroceder) · dedo izquierdo: saltar', VW / 2, 505, 17, '#6b5f55');
+  Draw.text(ctx, 'Dedo derecho: avanzar (o el botón de atrás) · dedo izquierdo: saltar', VW / 2, 505, 17, '#6b5f55');
 }
 
 // Lo que dice el Conde (o la princesa) aparece arriba a la izquierda con su retrato
