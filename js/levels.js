@@ -36,7 +36,7 @@
   Extras opcionales por nivel:
     saws:        sierras móviles      { c, r, dx, dy, range (casillas), speed, size }
     platforms:   plataformas móviles  { c, r, w (casillas), dx, dy, range, speed, phase }
-    signs:       carteles             { c, r, text }
+    signs:       carteles             { c, r, text, touch (texto opcional para el móvil) }
     taunts:      el Conde (o la princesa) habla al pasar por una columna { c, text, who }
     doorFlee:    la puerta huye a estas casillas [c, r] cuando te acercas
     chase:       muro de pinchos que te persigue { speed, delay }
@@ -62,7 +62,7 @@ const LEVELS = [
       '###############...##############...#########################################FFF############....#####',
     ],
     signs: [
-      { c: 5, r: 14, text: '← → andar · ESPACIO saltar' },
+      { c: 5, r: 14, text: '← → andar · ESPACIO saltar', touch: 'Dedo derecho: andar · izquierdo: saltar' },
       { c: 20, r: 14, text: 'Camino 100% seguro' },
       { c: 37, r: 14, text: 'Salta sin miedo :)' },
       { c: 63, r: 14, text: '¡CORRE!' },

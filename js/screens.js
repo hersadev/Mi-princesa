@@ -57,6 +57,9 @@ function carrying(drawCarrier, x, gy, s, t, o = {}) {
   ctx.restore();
 }
 
+// En el móvil los avisos hablan de tocar en vez de teclas
+const keyOrTap = (key, tap) => (Touch.used ? tap : key);
+
 // ===== Título =====
 function drawTitle(t) {
   paperBackground();
@@ -72,14 +75,22 @@ function drawTitle(t) {
   Draw.bubble(ctx, 300, headTop(gy, s) - 4, 'Esa princesa es MÍA', 20);
   Draw.bubble(ctx, 720, headTop(gy, s) - 4, '¡Jo, jo, jo!', 20);
 
-  if (blink(t)) Draw.text(ctx, 'Pulsa ESPACIO para empezar', VW / 2, 452, 30);
   const sv = G.save;
-  if (sv && sv.level > 0 && sv.level < LEVELS.length) {
-    Draw.text(ctx, `C — continuar en el nivel ${sv.level + 1} (${sv.deaths} muertes)`, VW / 2, 486, 22, COL.hero);
-  } else if (sv && typeof sv.best === 'number') {
-    Draw.text(ctx, `Récord: juego completado con ${sv.best} muertes`, VW / 2, 486, 22, COL.rival);
+  if (Touch.used && canContinue()) {
+    // con partida guardada, dos botones: un toque suelto no la machaca
+    drawButton(VW / 2 - 330, 428, 400, 56, `Continuar: nivel ${sv.level + 1} (${sv.deaths} muertes)`, continueGame, 23, COL.hero);
+    drawButton(VW / 2 + 90, 428, 240, 56, 'Empezar de nuevo', newGame, 23);
+  } else {
+    if (blink(t)) Draw.text(ctx, keyOrTap('Pulsa ESPACIO para empezar', 'Toca la pantalla para empezar'), VW / 2, 452, 30);
+    if (canContinue()) {
+      Draw.text(ctx, `C — continuar en el nivel ${sv.level + 1} (${sv.deaths} muertes)`, VW / 2, 486, 22, COL.hero);
+    } else if (sv && typeof sv.best === 'number') {
+      Draw.text(ctx, `Récord: juego completado con ${sv.best} muertes`, VW / 2, 486, 22, COL.rival);
+    }
   }
-  Draw.text(ctx, '← → moverse · ESPACIO saltar · R reiniciar · ESC pausa · M sonido · H ayuda · T temblor', VW / 2, 522, 17, '#6b5f55');
+  Draw.text(ctx, keyOrTap(
+    '← → moverse · ESPACIO saltar · R reiniciar · ESC pausa · M sonido · H ayuda · T temblor',
+    'Dedo derecho: avanzar · dedo izquierdo: saltar (mantenlo para saltar más alto)'), VW / 2, 522, 17, '#6b5f55');
   if (window.GAME_VERSION) Draw.text(ctx, `v${window.GAME_VERSION}`, VW - 10, VH - 6, 13, 'rgba(43,38,34,0.4)', 'right');
 }
 
@@ -90,7 +101,8 @@ function drawStory(t) {
   ctx.save();
   drawScene(page.scene, G.stateT);
   ctx.restore();
-  drawCaption(page.text, G.storyPage, STORY.length, t, 'ESPACIO para seguir · ESC para saltar');
+  drawCaption(page.text, G.storyPage, STORY.length, t, keyOrTap('ESPACIO para seguir · ESC para saltar', 'Toca para seguir'));
+  if (Touch.used) drawButton(VW - 196, 486, 180, 44, 'Saltar historia »', () => goToLevel(0), 19, '#6b5f55');
 }
 
 function drawCaption(text, page, total, t, hint) {
@@ -231,7 +243,7 @@ function drawIntro(t) {
   Draw.rival(ctx, 820, 430, { scale: 2, t, facing: -1, pose: 'laugh' });
 
   if (G.deaths > 0) Draw.text(ctx, `Muertes acumuladas: ${G.deaths}`, VW / 2, 475, 20, '#6b5f55');
-  if (blink(t)) Draw.text(ctx, 'ESPACIO para empezar', VW / 2, 515, 28);
+  if (blink(t)) Draw.text(ctx, keyOrTap('ESPACIO para empezar', 'Toca para empezar'), VW / 2, 515, 28);
 }
 
 // ===== Nivel superado (encima del juego) =====
@@ -255,7 +267,7 @@ function drawClearOverlay(t) {
   // la frase va en su propia franja; el monigote celebra debajo sin taparla
   Draw.wrap(ctx, quip, VW / 2, 310, 800, 24, 30, COL.rival);
   Draw.hero(ctx, VW / 2, 478, { scale: 1.5, t, pose: 'cheer', grin: true });
-  if (G.stateT > 0.6 && blink(t)) Draw.text(ctx, 'ESPACIO para continuar', VW / 2, 510, 26);
+  if (G.stateT > 0.6 && blink(t)) Draw.text(ctx, keyOrTap('ESPACIO para continuar', 'Toca para continuar'), VW / 2, 510, 26);
 }
 
 // ===== Final =====
@@ -265,7 +277,7 @@ function drawEnding(t) {
   ctx.save();
   drawScene(page.scene, G.stateT);
   ctx.restore();
-  drawCaption(page.text, G.endingPage, ENDING.length, t, 'ESPACIO para seguir');
+  drawCaption(page.text, G.endingPage, ENDING.length, t, keyOrTap('ESPACIO para seguir', 'Toca para seguir'));
 }
 
 function rankFor(deaths) {
@@ -293,7 +305,7 @@ function drawFin(t) {
   ctx.beginPath();
   Draw.seg(ctx, 40, gy, 920, gy, 1.5);
   ctx.stroke();
-  if (G.stateT > 1.2 && blink(t)) Draw.text(ctx, 'ESPACIO para volver al título', VW / 2, 522, 20, '#6b5f55');
+  if (G.stateT > 1.2 && blink(t)) Draw.text(ctx, keyOrTap('ESPACIO para volver al título', 'Toca para volver al título'), VW / 2, 522, 20, '#6b5f55');
 }
 
 function fmtTime(s) {

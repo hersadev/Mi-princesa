@@ -69,6 +69,10 @@ const G = {
   lastMock: '',
 };
 
+// ===== Botones =====
+// Se apuntan cada frame al dibujarlos; un clic o un toque encima ejecuta su acción.
+const BUTTONS = [];
+
 // ===== Ayuda (sudor) =====
 const HELP_KEY = 'esa-princesa-es-mia:ayuda';
 const HELP_BTN = { x: VW - 262, y: 9, w: 128, h: 28 };
@@ -316,7 +320,7 @@ function buildLevel(def) {
       solid: true, mdx: 0, mdy: 0,
     });
   }
-  L.signs = (def.signs || []).map((s) => ({ x: s.c * T + T / 2, y: s.r * T + T, text: s.text }));
+  L.signs = (def.signs || []).map((s) => ({ x: s.c * T + T / 2, y: s.r * T + T, text: s.text, touch: s.touch }));
   if (def.chase) L.chase = { x: -80, speed: def.chase.speed || 180, delay: def.chase.delay || 1.5 };
   if (def.rival) L.rival = { x: def.rival.c * T + T / 2, y: 15 * T, state: 'idle', phase: 0 };
 
@@ -370,6 +374,19 @@ function isSolidAt(L, x, y) {
 }
 
 // ===== Flujo de juego =====
+const canContinue = () => !!(G.save && G.save.level > 0 && G.save.level < LEVELS.length);
+
+function continueGame() {
+  G.deaths = G.save.deaths || 0;
+  G.totalTime = G.save.time || 0;
+  goToLevel(G.save.level);
+}
+
+function toggleSound() {
+  const on = Sfx.toggle();
+  if (G.player && G.state === 'play' && !G.paused) addText(G.player.x + 8, G.player.y - 20, on ? 'Sonido: sí' : 'Sonido: no', 18);
+}
+
 function newGame() {
   G.deaths = 0;
   G.totalTime = 0;
@@ -463,22 +480,18 @@ function say(text, who = 'rival') {
 // ===== Entrada según estado =====
 function handleInput() {
   const pr = (c) => Input.wasPressed(c);
-  const confirm = pr('Space') || pr('Enter');
+  // en los menús, tocar en cualquier sitio de la pantalla vale como ESPACIO
+  const confirm = pr('Space') || pr('Enter') || (Touch.tap && G.state !== 'play');
 
-  if (pr('KeyM')) {
-    const on = Sfx.toggle();
-    if (G.player && G.state === 'play') addText(G.player.x + 8, G.player.y - 20, on ? 'Sonido: sí' : 'Sonido: no', 18);
-  }
+  if (pr('KeyM')) toggleSound();
   if (pr('KeyH')) toggleHelp();
   if (pr('KeyT')) cycleMotion();
 
   switch (G.state) {
     case 'title':
-      if (pr('KeyC') && G.save && G.save.level > 0 && G.save.level < LEVELS.length) {
-        G.deaths = G.save.deaths || 0;
-        G.totalTime = G.save.time || 0;
-        goToLevel(G.save.level);
-      } else if (confirm) newGame();
+      // con partida guardada, en el móvil se elige con los botones (un toque suelto no la borra)
+      if (pr('KeyC') && canContinue()) continueGame();
+      else if (pr('Space') || pr('Enter') || (Touch.tap && !canContinue())) newGame();
       break;
 
     case 'story':
@@ -503,7 +516,7 @@ function handleInput() {
         break;
       }
       if (pr('KeyR')) { die('reset'); break; }
-      if (pr('Space')) G.player.jumpBuf = PHYS.buffer;
+      if (pr('Space') || Touch.jumped) G.player.jumpBuf = PHYS.buffer;
       break;
 
     case 'dead':
@@ -971,6 +984,7 @@ function updateParticles(dt) {
 // ===== Dibujo del juego =====
 function render() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  BUTTONS.length = 0;
   const t = G.t;
   switch (G.state) {
     case 'title': drawTitle(t); break;
@@ -986,6 +1000,68 @@ function render() {
   drawMotionButton();
 }
 
+// Botón genérico (con el estilo de los de ayuda y temblor)
+function drawButton(x, y, w, h, label, action, size = 22, color = INK) {
+  ctx.save();
+  ctx.beginPath();
+  Draw.roundRect(ctx, x, y, w, h, 10);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(43,38,34,0.55)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  Draw.text(ctx, label, x + w / 2, y + h / 2 + size * 0.36, size, color);
+  ctx.restore();
+  BUTTONS.push({ x, y, w, h, action });
+}
+
+// Botón de pausa del móvil (dos rayitas), arriba junto a los de ayuda y temblor
+const PAUSE_BTN = { w: 44, h: 34 };
+function drawPauseButton() {
+  const b = PAUSE_BTN;
+  b.x = MOTION_BTN.x - 10 - b.w;
+  b.y = 6;
+  ctx.save();
+  ctx.beginPath();
+  Draw.roundRect(ctx, b.x, b.y, b.w, b.h, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(43,38,34,0.5)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.fillRect(b.x + 14, b.y + 9, 5, 16);
+  ctx.fillRect(b.x + 25, b.y + 9, 5, 16);
+  ctx.restore();
+  BUTTONS.push({ x: b.x, y: b.y, w: b.w, h: b.h, action: () => { G.paused = !G.paused; Touch.clear(); } });
+}
+
+// Indicadores de los dedos abajo en las esquinas (solo en el móvil)
+function drawTouchHints() {
+  const r = 38, y = VH - 58;
+  const pad = (x, zone, label, icon) => {
+    const on = Touch.active(zone);
+    ctx.save();
+    ctx.globalAlpha = on ? 0.45 : 0.2;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    icon(x, y);
+    ctx.fill();
+    ctx.globalAlpha = on ? 0.6 : 0.35;
+    Draw.text(ctx, label, x, y + r + 16, 15, INK);
+    ctx.restore();
+  };
+  pad(62, 'jump', 'saltar', (x, y) => { ctx.moveTo(x, y - 17); ctx.lineTo(x + 15, y + 9); ctx.lineTo(x - 15, y + 9); });
+  pad(VW - 62, 'run', 'avanzar', (x, y) => { ctx.moveTo(x + 17, y); ctx.lineTo(x - 9, y - 15); ctx.lineTo(x - 9, y + 15); });
+}
+
 function drawGame() {
   const L = G.L, cam = G.cam;
   paperBackground(40 - cam);
@@ -999,7 +1075,7 @@ function drawGame() {
     const x = c.x + cam * 0.6;
     if (x - cam > -120 && x - cam < VW + 60) Draw.cloud(ctx, x, c.y, c.s);
   }
-  for (const s of L.signs) if (s.x - cam > -200 && s.x - cam < VW + 200) Draw.sign(ctx, s.x, s.y, s.text);
+  for (const s of L.signs) if (s.x - cam > -200 && s.x - cam < VW + 200) Draw.sign(ctx, s.x, s.y, Touch.used && s.touch ? s.touch : s.text);
 
   drawTiles(L, cam);
   drawEntities(L);
@@ -1095,6 +1171,7 @@ function drawGame() {
   if (G.paused) {
     ctx.fillStyle = 'rgba(247,241,225,0.85)';
     ctx.fillRect(0, 0, VW, VH);
+    if (Touch.used) { drawTouchPause(); return; }
     Draw.wobblyText(ctx, 'PAUSA', VW / 2, 220, 64, INK, G.t);
     Draw.text(ctx, 'ESC — seguir jugando', VW / 2, 290, 26);
     Draw.text(ctx, 'R — reiniciar nivel (cuenta como muerte)', VW / 2, 326, 22, '#6b5f55');
@@ -1102,6 +1179,19 @@ function drawGame() {
     Draw.text(ctx, 'H — ayuda: sudas al acercarte a donde ya moriste', VW / 2, 390, 22, '#6b5f55');
     Draw.text(ctx, 'T — temblor: normal, suave o ninguno', VW / 2, 422, 22, '#6b5f55');
   }
+}
+
+// Pausa en el móvil: lo mismo que con teclas, pero con botones
+function drawTouchPause() {
+  Draw.wobblyText(ctx, 'PAUSA', VW / 2, 130, 64, INK, G.t);
+  const w = 400, h = 56, x = VW / 2 - w / 2;
+  const resume = () => { G.paused = false; Touch.clear(); };
+  drawButton(x, 165, w, h, 'Seguir jugando', resume, 28);
+  drawButton(x, 233, w, h, 'Reiniciar nivel (cuenta como muerte)', () => { resume(); die('reset'); }, 21, '#6b5f55');
+  drawButton(x, 301, w, h, Sfx.muted ? 'Sonido: no' : 'Sonido: sí', () => { Sfx.toggle(); Sfx.blip(); }, 22, '#6b5f55');
+  drawButton(x, 369, w, h, 'Volver al título', () => { resume(); setState('title'); }, 22, '#6b5f55');
+  Draw.text(ctx, 'Arriba: ayuda (sudas cerca de donde ya moriste) y temblor', VW / 2, 470, 19, '#6b5f55');
+  Draw.text(ctx, 'Dedo derecho: avanzar (deslízalo a la izquierda para retroceder) · dedo izquierdo: saltar', VW / 2, 505, 17, '#6b5f55');
 }
 
 // Lo que dice el Conde (o la princesa) aparece arriba a la izquierda con su retrato
@@ -1350,6 +1440,7 @@ function drawHelpButton() {
   ctx.globalAlpha = 1;
   Draw.text(ctx, on ? 'Ayuda: sí' : 'Ayuda: no', b.x + 30, b.y + 20, 18, on ? '#1b4f72' : '#6b5f55', 'left');
   ctx.restore();
+  BUTTONS.push({ x: b.x, y: b.y, w: b.w, h: b.h, action: toggleHelp });
 }
 
 // Botón de temblor, al lado del de ayuda (clic, toque o tecla T)
@@ -1378,6 +1469,7 @@ function drawMotionButton() {
   ctx.stroke();
   Draw.text(ctx, `Temblor: ${m.label}`, b.x + 32, b.y + 20, 18, '#6b5f55', 'left');
   ctx.restore();
+  BUTTONS.push({ x: b.x, y: b.y, w: b.w, h: b.h, action: cycleMotion });
 }
 
 function drawHUD() {
@@ -1388,7 +1480,12 @@ function drawHUD() {
   Draw.skull(ctx, VW - 110, 24, 1.1);
   Draw.text(ctx, `× ${G.deaths}`, VW - 92, 33, 26, INK, 'left');
   Draw.text(ctx, fmtTime(G.levelTime), VW - 16, 66, 20, '#6b5f55', 'right');
-  Draw.text(ctx, 'R reiniciar · ESC pausa', VW - 16, VH - 12, 15, 'rgba(43,38,34,0.45)', 'right');
+  if (Touch.used) {
+    if (G.state === 'play') drawPauseButton();
+    if (G.state === 'play' && !G.paused) drawTouchHints();
+  } else {
+    Draw.text(ctx, 'R reiniciar · ESC pausa', VW - 16, VH - 12, 15, 'rgba(43,38,34,0.45)', 'right');
+  }
 }
 
 // ===== Arranque =====
@@ -1423,26 +1520,62 @@ G.save = loadSave();
 loadHelp();
 Input.init();
 
-// clic o toque sobre el botón de ayuda
+// ===== Ratón y dedos =====
+// Un toque sobre un botón hace su acción; en cualquier otro sitio, el dedo se convierte en control
+// (mitad izquierda saltar, mitad derecha avanzar). Se escucha en toda la ventana para que cuenten
+// también las franjas oscuras que quedan a los lados del juego.
 const toGame = (e) => {
   const r = canvas.getBoundingClientRect();
   return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH };
 };
-const inBtn = (b, { x, y }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
-const onHelpBtn = (pt) => inBtn(HELP_BTN, pt);
-const onMotionBtn = (pt) => inBtn(MOTION_BTN, pt);
-canvas.addEventListener('pointerdown', (e) => {
+const inBtn = (b, { x, y }, pad = 0) => x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
+const buttonAt = (pt, pad = 0) => {
+  for (let i = BUTTONS.length - 1; i >= 0; i--) if (inBtn(BUTTONS[i], pt, pad)) return BUTTONS[i];
+  return null;
+};
+
+addEventListener('pointerdown', (e) => {
   Sfx.unlock();
-  const pt = toGame(e);
-  if (onHelpBtn(pt)) { e.preventDefault(); toggleHelp(); }
-  else if (onMotionBtn(pt)) { e.preventDefault(); cycleMotion(); }
+  const touch = e.pointerType !== 'mouse';
+  // con el dedo los botones se aceptan con un poco de margen: los dedos son gordos
+  const b = buttonAt(toGame(e), touch ? 10 : 0);
+  if (b) { e.preventDefault(); b.action(); return; }
+  if (!touch) return; // con ratón solo cuentan los botones
+  e.preventDefault();
+  Touch.used = true;
+  goFullscreen();
+  Touch.start(e);
+}, { passive: false });
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') canvas.style.cursor = buttonAt(toGame(e)) ? 'pointer' : 'default';
+  else Touch.move(e);
 });
-canvas.addEventListener('pointermove', (e) => {
-  const pt = toGame(e);
-  canvas.style.cursor = onHelpBtn(pt) || onMotionBtn(pt) ? 'pointer' : 'default';
+addEventListener('pointerup', (e) => { Touch.end(e); Sfx.unlock(); });
+addEventListener('pointercancel', (e) => Touch.end(e));
+// sin esto el móvil haría zoom, desplazaría la página o sacaría el menú de "copiar"
+document.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchend', () => Sfx.unlock());
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// En Android se pone a pantalla completa y en horizontal (el iPhone no deja, se juega igual)
+function goFullscreen() {
+  const d = document.documentElement;
+  if (document.fullscreenElement || !d.requestFullscreen) return;
+  d.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+    .catch(() => {});
+}
+
+const isPortrait = () => Touch.used && innerHeight > innerWidth;
+addEventListener('resize', () => {
+  resize();
+  if (isPortrait() && G.state === 'play') G.paused = true; // con el móvil en vertical, pausa
 });
-addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
 addEventListener('blur', () => { if (G.state === 'play') G.paused = true; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { Touch.clear(); if (G.state === 'play') G.paused = true; }
+});
 resize();
 
 // Atajos de desarrollo para ver una pantalla concreta:

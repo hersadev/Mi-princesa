@@ -19,3 +19,52 @@ canvas {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   image-rendering: auto;
 }
+
+/* Móvil: nada de zoom, desplazamiento, selección de texto ni menú al mantener el dedo */
+html, body, canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Con el móvil en vertical el juego queda diminuto: se pide girarlo */
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: #f7f1e1;
+  color: #2b2622;
+  font-family: 'Gochi Hand', cursive;
+  font-size: 30px;
+  text-align: center;
+  padding: 0 16px;
+}
+
+#rotate .phone {
+  width: 64px;
+  height: 108px;
+  border: 4px solid #2b2622;
+  border-radius: 12px;
+  animation: girar 2s ease-in-out infinite;
+}
+
+@keyframes girar {
+  0%, 25% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(-90deg); }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate { display: flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #rotate .phone { animation: none; transform: rotate(-90deg); }
+}

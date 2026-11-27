@@ -2,7 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="theme-color" content="#2d2a26">
   <title>¡Esa princesa es MÍA!</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10,7 +14,7 @@
   <script>
     // Versión del juego. Al publicar cambios, súbela (por ejemplo 2026.11.12-2):
     // así los navegadores descargan los ficheros nuevos en vez de usar los guardados.
-    window.GAME_VERSION = '2026.11.12-1';
+    window.GAME_VERSION = '2026.11.27-1';
 
     (function load() {
       const v = '?v=' + encodeURIComponent(window.GAME_VERSION);
@@ -34,5 +38,9 @@
 </head>
 <body>
   <canvas id="game" aria-label="Juego de plataformas: ¡Esa princesa es MÍA!"></canvas>
+  <div id="rotate" aria-hidden="true">
+    <div class="phone"></div>
+    <p>Gira el móvil para jugar</p>
+  </div>
 </body>
 </html>
